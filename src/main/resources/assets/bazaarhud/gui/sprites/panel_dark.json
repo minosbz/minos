@@ -1,0 +1,6 @@
+{
+  "type": "nine_slice",
+  "width": 32,
+  "height": 32,
+  "border": { "left": 12, "right": 12, "top": 12, "bottom": 12 }
+}
