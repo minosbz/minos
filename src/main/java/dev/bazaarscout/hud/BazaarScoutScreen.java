@@ -31,6 +31,7 @@ final class BazaarScoutScreen extends Screen {
    private static final int TOGGLE_H = 12;
    private static final Identifier CLAIM_BADGE = Identifier.fromNamespaceAndPath("bazaarhud", "textures/gui/claim_badge.png");
    private static final Identifier HOLD_BADGE = Identifier.fromNamespaceAndPath("bazaarhud", "textures/gui/hold_badge.png");
+   static final int BACKDROP = 0x26000000;
    private static final int SIDEBAR_BUTTON_WIDTH = 78;
    private static final int SIDEBAR_BUTTON_HEIGHT = 20;
    private static final int CLOSE_BUTTON_SIZE = 14;
@@ -70,7 +71,7 @@ final class BazaarScoutScreen extends Screen {
    }
 
    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-      graphics.fill(0, 0, this.width, this.height, 637534208);
+      graphics.fill(0, 0, this.width, this.height, BACKDROP);
    }
 
    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
@@ -166,7 +167,7 @@ final class BazaarScoutScreen extends Screen {
       this.drawButton(graphics, x, this.betaButtonY, SITE_W, "Open website", colors, mouseX, mouseY);
    }
 
-   private static final int LINK_GOLD = 0xFFFFD479;
+   static final int LINK_GOLD = 0xFFFFD479;
    private static final int CODE_W = 130;
    private static final int BUTTON_H = 16;
    private static final int LINK_W = 44;
@@ -971,6 +972,18 @@ final class BazaarScoutScreen extends Screen {
       graphics.blit(RenderPipelines.GUI_TEXTURED, DARK_PANEL, x, y, 0.0F, 0.0F, width, height, 415, 250);
    }
 
+   static void smallPanel(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+      int left = width / 2, right = width - left, top = height / 2, bottom = height - top;
+      panelPiece(graphics, x, y, 0, 0, left, top);
+      panelPiece(graphics, x + left, y, 415 - right, 0, right, top);
+      panelPiece(graphics, x, y + top, 0, 250 - bottom, left, bottom);
+      panelPiece(graphics, x + left, y + top, 415 - right, 250 - bottom, right, bottom);
+   }
+
+   private static void panelPiece(GuiGraphicsExtractor graphics, int x, int y, int u, int v, int width, int height) {
+      graphics.blit(RenderPipelines.GUI_TEXTURED, DARK_PANEL, x, y, u, v, width, height, 415, 250);
+   }
+
    private static void drawLegacyPanel(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
       graphics.blit(RenderPipelines.GUI_TEXTURED, LEGACY_PANEL, x, y, 0.0F, 0.0F, width, height, 415, 250);
    }
@@ -1067,7 +1080,7 @@ final class BazaarScoutScreen extends Screen {
       }
    }
 
-   private record Palette(int panel, int card, int border, int divider, int selected, int text, int muted, int brand) {
+   record Palette(int panel, int card, int border, int divider, int selected, int text, int muted, int brand) {
       static final BazaarScoutScreen.Palette DARK = new BazaarScoutScreen.Palette(
          -1458037465, -2110506165, -1077226267, 1819048076, -1673705896, -920327, -4800303, -11687816
       );

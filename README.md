@@ -28,14 +28,14 @@ Every request to our site also carries the mod's version. Both sharing switches 
 
 It reads the Bazaar menus, Bazaar chat messages, the scoreboard (purse) and the player list (your rank).
 
-It does not click in menus, place or cancel orders, or send chat messages. The one command it runs is `/bz <item>`, when you click a flip ([here](src/main/java/dev/bazaarscout/hud/BazaarScoutScreen.java#L633)).
+It does not click in menus, place or cancel orders, or send chat messages. The one command it runs is `/bz <item>`, when you click a flip ([here](src/main/java/dev/bazaarscout/hud/BazaarScoutScreen.java#L634)).
 
 ## Check your download
 
 Download only from this repository's Releases. Releases are built by GitHub from this code. With the [GitHub CLI](https://cli.github.com):
 
 ```
-gh attestation verify minos-VERSION.jar -R minosbz/minos.
+gh attestation verify minos-VERSION.jar -R minosbz/minos
 ```
 
 ## Build it yourself

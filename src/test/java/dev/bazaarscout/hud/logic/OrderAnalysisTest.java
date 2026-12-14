@@ -15,6 +15,7 @@ public final class OrderAnalysisTest {
         EarningsTest.run();
         OrderEndsTest.run();
         LinkCodeTest.run();
+        LinkClickTest.run();
         SiteAddressTest.run();
         LeaderboardNoteTest.run();
         IconCoverageTest.run();
