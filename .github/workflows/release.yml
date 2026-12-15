@@ -19,6 +19,7 @@ jobs:
           distribution: temurin
           java-version: "25"
       - run: bash gradlew build
+      - run: bash gradlew build -Pminecraft_version=26.2
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: build/libs/*.jar

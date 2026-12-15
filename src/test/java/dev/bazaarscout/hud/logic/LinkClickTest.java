@@ -6,7 +6,7 @@ final class LinkClickTest {
     private LinkClickTest() {}
 
     static void run() {
-        int left = 1, right = 3;
+        int left = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, right = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
         check("left click on Confirm links", LinkClick.of(left, 1000, true, false) == LinkClick.CONFIRM, "");
         check("left click on Cancel cancels", LinkClick.of(left, 1000, false, true) == LinkClick.CANCEL, "");
         check("left click elsewhere does nothing", LinkClick.of(left, 1000, false, false) == LinkClick.NOTHING, "");

@@ -46,7 +46,7 @@ With Java 25:
 bash gradlew build
 ```
 
-The jar appears in `build/libs/`.
+That builds for Minecraft 26.3. For 26.2, add `-Pminecraft_version=26.2`. Jars appear in `build/libs/`.
 
 ## Licence
 

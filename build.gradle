@@ -3,8 +3,10 @@ plugins {
 }
 
 version = project.mod_version
+def fabricApi = project.property("fabric_api_${project.minecraft_version}")
 group = "dev.bazaarscout"
 base { archivesName = "minos" }
+tasks.withType(Jar).configureEach { archiveClassifier = "mc${project.minecraft_version}" }
 
 repositories {
     mavenCentral()
@@ -13,8 +15,8 @@ repositories {
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-    include "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabricApi}"
+    include "net.fabricmc.fabric-api:fabric-api:${fabricApi}"
 }
 
 java {
@@ -28,7 +30,8 @@ tasks.withType(JavaCompile).configureEach {
 
 processResources {
     inputs.property "version", project.version
-    filesMatching("fabric.mod.json") { expand "version": project.version }
+    inputs.property "minecraft", project.minecraft_version
+    filesMatching("fabric.mod.json") { expand "version": project.version, "minecraft": project.minecraft_version }
 }
 
 tasks.register("logicTest", JavaExec) {

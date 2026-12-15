@@ -792,7 +792,7 @@ final class BazaarScoutScreen extends Screen {
       BazaarScoutScreen.Layout layout = this.layout();
       double mouseX = click.x();
       double mouseY = click.y();
-      if (click.button() != 1) {
+      if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
          return super.mouseClicked(click, doubleClick);
       } else if (!layout.contains(mouseX, mouseY)) {
          this.onClose();
