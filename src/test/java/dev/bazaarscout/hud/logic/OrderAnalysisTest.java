@@ -21,6 +21,7 @@ public final class OrderAnalysisTest {
         IconCoverageTest.run();
         SharingTest.run();
         BetaAccessTest.run();
+        TokenGuardTest.run();
         check("filled order is claimable", OrderAnalysis.claimable(OrderAnalysis.Status.FILLED, 0, 3), "");
         check("expired and fully filled says claim", OrderAnalysis.claimable(OrderAnalysis.Status.EXPIRED, 0, 3), "");
         check("expired and partly filled says claim", OrderAnalysis.claimable(OrderAnalysis.Status.EXPIRED, 2, 3), "");

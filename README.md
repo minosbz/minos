@@ -6,9 +6,15 @@ This is the source of the mod. The website that works out the flips is not in th
 
 ## Your Minecraft login
 
-The mod reads your Minecraft session token ([here](src/main/java/dev/bazaarscout/hud/LeaderboardClient.java#L287)) and passes it to Mojang's own `joinServer` call ([here](src/main/java/dev/bazaarscout/hud/LeaderboardClient.java#L293)), the same call the game makes when you join a server. That lets our site ask Mojang "is this really that player?".
+**Your Minecraft session token goes to Mojang only. Our site never receives it.**
 
-**The token is sent to Mojang only. Our site never receives it.** The site gets your Minecraft name and a random one-time code, and gives the mod its own separate sign-in token in return. That token can't be used to access your Minecraft account.
+The mod reads the token once ([here](src/main/java/dev/bazaarscout/hud/LeaderboardClient.java#L287)) and hands it to Mojang's own `joinServer` call ([here](src/main/java/dev/bazaarscout/hud/LeaderboardClient.java#L293)), the same call the game makes when you join a server. That lets our site ask Mojang "is this really that player?". The site gets your Minecraft name and a random one-time code, and gives the mod its own separate sign-in token in return. That token can't be used to access your Minecraft account.
+
+You don't have to take our word for it:
+
+- Search the code for `getAccessToken`. It appears once.
+- A test, [TokenGuardTest.java](src/test/java/dev/bazaarscout/hud/logic/TokenGuardTest.java), fails the build if the token is read anywhere else, used for anything but `joinServer`, or if the mod names a web address other than minos.bz, Hypixel's API and Minecraft's skin server. A release is only built when it passes.
+- Releases carry a build attestation that ties each jar to this code (see below).
 
 ## What it sends
 
