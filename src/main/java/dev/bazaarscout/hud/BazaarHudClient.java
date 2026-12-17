@@ -212,6 +212,7 @@ public final class BazaarHudClient implements ClientModInitializer {
             if (here) BetaClient.tick();
             onSkyBlockNow = here && HudConfig.get().active();
             if (wasOnSkyBlock && !onSkyBlockNow) OrdersShareClient.flush(orders.values(), earnings);
+            if (onSkyBlockNow && !wasOnSkyBlock) LeaderboardClient.skyblockJoined();
             if (!onSkyBlockNow) return;
             DipsClient.tick(client);
             ensureNames();

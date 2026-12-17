@@ -8,7 +8,7 @@ This is the source of the mod. The website that works out the flips is not in th
 
 **Your Minecraft session token goes to Mojang only. Our site never receives it.**
 
-The mod reads the token once ([here](src/main/java/dev/bazaarscout/hud/LeaderboardClient.java#L287)) and hands it to Mojang's own `joinServer` call ([here](src/main/java/dev/bazaarscout/hud/LeaderboardClient.java#L293)), the same call the game makes when you join a server. That lets our site ask Mojang "is this really that player?". The site gets your Minecraft name and a random one-time code, and gives the mod its own separate sign-in token in return. That token can't be used to access your Minecraft account.
+The mod reads the token once ([here](src/main/java/dev/bazaarscout/hud/LeaderboardClient.java#L306)) and hands it to Mojang's own `joinServer` call ([here](src/main/java/dev/bazaarscout/hud/LeaderboardClient.java#L312)), the same call the game makes when you join a server. That lets our site ask Mojang "is this really that player?". The site gets your Minecraft name and a random one-time code, and gives the mod its own separate sign-in token in return. That token can't be used to access your Minecraft account.
 
 You don't have to take our word for it:
 

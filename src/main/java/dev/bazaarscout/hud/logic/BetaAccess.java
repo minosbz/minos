@@ -9,6 +9,7 @@ public final class BetaAccess {
     public long endsAt;
     public String account = "";
     public boolean allowed;
+    public String why = "";
     public long checkedAt;
 
     public void open() {
@@ -17,11 +18,17 @@ public final class BetaAccess {
         endsAt = 0;
         account = "";
         allowed = false;
+        why = "";
         checkedAt = 0;
     }
 
     public void answered(String account, boolean allowed, long endsAt, long now) {
+        answered(account, allowed, endsAt, now, "");
+    }
+
+    public void answered(String account, boolean allowed, long endsAt, long now, String why) {
         known = true;
+        this.why = allowed || why == null ? "" : why;
         closed = true;
         this.endsAt = endsAt;
         this.account = account;

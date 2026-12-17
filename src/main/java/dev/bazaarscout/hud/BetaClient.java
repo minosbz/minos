@@ -3,6 +3,7 @@ package dev.bazaarscout.hud;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.bazaarscout.hud.logic.BetaAccess;
+import dev.bazaarscout.hud.logic.BetaNotice;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -42,7 +43,7 @@ final class BetaClient {
 
     static String[] notice() {
         if (access().refuses(String.valueOf(player()), System.currentTimeMillis())) {
-            return new String[] {"Minos is in closed beta.", "This Minecraft account isn't on the tester list.", "Visit the website to ask to join."};
+            return BetaNotice.menu(access().why);
         }
         if (failed && !asking) return new String[] {"Couldn't check your beta access.", "Trying again in a moment."};
         return new String[] {"Checking your beta access..."};
@@ -96,14 +97,15 @@ final class BetaClient {
             access().open();
         } else {
             long endsAt = answer.get("endsAt").isJsonNull() ? 0 : answer.get("endsAt").getAsLong();
-            access().answered(id.toString(), answer.get("allowed").getAsBoolean(), endsAt, System.currentTimeMillis());
+            String why = answer.has("state") && answer.get("state").isJsonPrimitive() ? answer.get("state").getAsString() : "";
+            access().answered(id.toString(), answer.get("allowed").getAsBoolean(), endsAt, System.currentTimeMillis(), why);
         }
         HudConfig.get().save();
         Minecraft mc = Minecraft.getInstance();
         if (access().refuses(id.toString(), System.currentTimeMillis()) && mc.player != null && !id.equals(told)) {
             told = id;
             mc.player.sendSystemMessage(Component.literal("[Minos] ").withStyle(ChatFormatting.GOLD)
-                .append(Component.literal("Minos is in closed beta and this account isn't on the tester list. Type /minos for more.").withStyle(ChatFormatting.WHITE)));
+                .append(Component.literal(BetaNotice.chat(access().why)).withStyle(ChatFormatting.WHITE)));
         }
     }
 

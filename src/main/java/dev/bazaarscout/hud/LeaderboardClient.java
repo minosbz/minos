@@ -159,6 +159,7 @@ final class LeaderboardClient {
     }
 
     static void maybeSubmit(Earnings earnings) {
+        syncShare();
         if (!HudConfig.get().sharing().leaderboard || earnings == null || !BazaarHudClient.dataIsCurrentAccounts()) return;
         if (submitting != null && !submitting.isDone()) return;
         long now = System.currentTimeMillis();
@@ -185,6 +186,24 @@ final class LeaderboardClient {
                 Minecraft.getInstance().execute(LeaderboardClient::refreshAll);
             }
         });
+    }
+
+    static void skyblockJoined() {
+        syncedAt = 0;
+        syncShare();
+    }
+
+    private static final long SYNC_MS = 2 * 60_000L;
+    private static volatile long syncedAt;
+
+    static void syncShare() {
+        long now = System.currentTimeMillis();
+        if (now - syncedAt < SYNC_MS) return;
+        syncedAt = now;
+        JsonObject body = new JsonObject();
+        body.addProperty("syncOnly", true);
+        addShare(body);
+        send(body);
     }
 
     private static final long RESEND_MS = 30 * 60_000L;
