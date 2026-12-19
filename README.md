@@ -34,7 +34,7 @@ Every request to our site also carries the mod's version. Both sharing switches 
 
 It reads the Bazaar menus, Bazaar chat messages, the scoreboard (purse) and the player list (your rank).
 
-It does not click in menus, place or cancel orders, or send chat messages. The one command it runs is `/bz <item>`, when you click a flip ([here](src/main/java/dev/bazaarscout/hud/BazaarScoutScreen.java#L634)).
+It does not click in menus, place or cancel orders, or send chat messages. The one command it runs is `/bz <item>`, when you click a flip ([here](src/main/java/dev/bazaarscout/hud/BazaarScoutScreen.java#L645)).
 
 ## Check your download
 

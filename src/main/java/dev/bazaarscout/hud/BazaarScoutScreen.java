@@ -29,6 +29,7 @@ final class BazaarScoutScreen extends Screen {
    private static final Identifier TOGGLE_OFF = Identifier.fromNamespaceAndPath("bazaarhud", "textures/gui/toggle_off.png");
    private static final int TOGGLE_W = 22;
    private static final int TOGGLE_H = 12;
+   private static final int KEY_W = 72;
    private static final Identifier CLAIM_BADGE = Identifier.fromNamespaceAndPath("bazaarhud", "textures/gui/claim_badge.png");
    private static final Identifier HOLD_BADGE = Identifier.fromNamespaceAndPath("bazaarhud", "textures/gui/hold_badge.png");
    static final int BACKDROP = 0x26000000;
@@ -51,6 +52,7 @@ final class BazaarScoutScreen extends Screen {
    private int listScrollOffset;
    private String linkCode = "";
    private boolean codeFocused;
+   private boolean bindingKey;
 
    BazaarScoutScreen() {
       this(BazaarScoutScreen.LayoutStyle.CONNECTED);
@@ -274,7 +276,7 @@ final class BazaarScoutScreen extends Screen {
       this.linkCode = kept.substring(0, Math.min(kept.length(), 12));
    }
 
-   private enum SettingKind { SECTION, ENABLED, TOASTS, DIPS, OVERLAY, SOUND, SHOW_CLAIMS, SHARE, SHARE_ORDERS, MIN_SAVED }
+   private enum SettingKind { SECTION, ENABLED, TOGGLE_KEY, TOASTS, DIPS, OVERLAY, SOUND, SHOW_CLAIMS, SHARE, SHARE_ORDERS, MIN_SAVED }
 
    private record SettingRow(SettingKind kind, String label, int y) {}
 
@@ -308,6 +310,8 @@ final class BazaarScoutScreen extends Screen {
       List<SettingRow> rows = new java.util.ArrayList<>();
       int y = layout.y + 50 - this.settingsScroll;
       rows.add(new SettingRow(SettingKind.ENABLED, "Enable Mod", y));
+      y += 20;
+      rows.add(new SettingRow(SettingKind.TOGGLE_KEY, "Toggle key", y));
       y += 26;
       rows.add(new SettingRow(SettingKind.SECTION, "Appearance", y));
       y += 12;
@@ -355,10 +359,16 @@ final class BazaarScoutScreen extends Screen {
             this.textScaled(graphics, row.label(), x, row.y(), colors.muted, 0.72F);
             continue;
          }
-         boolean dimmed = row.kind() != SettingKind.ENABLED && !cfg.enabled;
+         boolean dimmed = row.kind() != SettingKind.ENABLED && row.kind() != SettingKind.TOGGLE_KEY && !cfg.enabled;
          this.text(graphics, row.label(), x, row.y() + 3, dimmed ? colors.muted : colors.text);
          switch (row.kind()) {
             case ENABLED -> this.drawToggle(graphics, right, row.y(), cfg.enabled, colors);
+            case TOGGLE_KEY -> {
+               String key = this.bindingKey ? "Press a key"
+                  : BazaarHudClient.TOGGLE_KEY.isUnbound() ? "Not set"
+                  : BazaarHudClient.TOGGLE_KEY.getTranslatedKeyMessage().getString();
+               this.drawButton(graphics, right - KEY_W, row.y(), KEY_W, key, colors, -1, -1);
+            }
             case TOASTS -> this.drawToggle(graphics, right, row.y(), cfg.toasts, colors);
             case DIPS -> this.drawToggle(graphics, right, row.y(), cfg.dipAlerts, colors);
             case OVERLAY -> this.drawToggle(graphics, right, row.y(), cfg.overlay, colors);
@@ -401,6 +411,7 @@ final class BazaarScoutScreen extends Screen {
          boolean onToggle = mouseX >= right - TOGGLE_W && mouseX <= right;
          switch (row.kind()) {
             case ENABLED -> { if (onToggle) cfg.enabled = !cfg.enabled; else continue; }
+            case TOGGLE_KEY -> { if (mouseX >= right - KEY_W && mouseX <= right) this.bindingKey = true; else continue; }
             case TOASTS -> { if (onToggle) cfg.toasts = !cfg.toasts; else continue; }
             case DIPS -> { if (onToggle) cfg.dipAlerts = !cfg.dipAlerts; else continue; }
             case OVERLAY -> { if (onToggle) cfg.overlay = !cfg.overlay; else continue; }
@@ -792,6 +803,13 @@ final class BazaarScoutScreen extends Screen {
       BazaarScoutScreen.Layout layout = this.layout();
       double mouseX = click.x();
       double mouseY = click.y();
+      if (this.bindingKey) {
+         if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+            this.bindToggleKey(InputConstants.Type.MOUSE.getOrCreate(click.button()));
+            return true;
+         }
+         this.bindingKey = false;
+      }
       if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
          return super.mouseClicked(click, doubleClick);
       } else if (!layout.contains(mouseX, mouseY)) {
@@ -866,6 +884,10 @@ final class BazaarScoutScreen extends Screen {
    }
 
    public boolean keyPressed(KeyEvent key) {
+      if (this.bindingKey) {
+         this.bindToggleKey(key.isEscape() ? InputConstants.UNKNOWN : InputConstants.getKey(key));
+         return true;
+      }
       if (this.codeFocused) {
          if (key.key() == InputConstants.KEY_BACKSPACE) {
             if (!this.linkCode.isEmpty()) this.linkCode = this.linkCode.substring(0, this.linkCode.length() - 1);
@@ -901,7 +923,15 @@ final class BazaarScoutScreen extends Screen {
       Minecraft.getInstance().onTextInputFocusChange(this, focused);
    }
 
+   private void bindToggleKey(InputConstants.Key key) {
+      this.bindingKey = false;
+      BazaarHudClient.TOGGLE_KEY.setKey(key);
+      net.minecraft.client.KeyMapping.resetMapping();
+      Minecraft.getInstance().options.save();
+   }
+
    public void removed() {
+      this.bindingKey = false;
       this.setSearchFocused(false);
       this.setCodeFocused(false);
       super.removed();

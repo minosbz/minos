@@ -19,6 +19,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import com.google.gson.reflect.TypeToken;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -38,9 +39,11 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -71,6 +74,8 @@ public final class BazaarHudClient implements ClientModInitializer {
     private static final Gson GSON = new Gson();
     private static final Pattern FILLED = Pattern.compile("Filled:\\s*([\\d,]+)\\s*/\\s*([\\d,.]+[kKmM]?)");
 
+    static final KeyMapping TOGGLE_KEY = new KeyMapping("key.bazaarhud.toggle", InputConstants.UNKNOWN.getValue(),
+        KeyMapping.Category.register(Identifier.fromNamespaceAndPath("bazaarhud", "minos")));
     private static boolean visible = true;
     private static long ticks;
     private static long nextPollAt;
@@ -203,8 +208,10 @@ public final class BazaarHudClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         registerCommands();
+        KeyMappingHelper.registerKeyMapping(TOGGLE_KEY);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (TOGGLE_KEY.consumeClick()) toggleEnabled(client);
             AuthClient.tick();
             updateBazaarSession(client);
             boolean wasOnSkyBlock = onSkyBlockNow;
@@ -281,6 +288,13 @@ public final class BazaarHudClient implements ClientModInitializer {
             net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseScroll(screen).register((current, mouseX, mouseY, h, v) ->
                 !(current instanceof AbstractContainerScreen<?> container && OrdersSidePanel.scroll(container, mouseX, mouseY, v)));
         });
+    }
+
+    private static void toggleEnabled(Minecraft client) {
+        HudConfig cfg = HudConfig.get();
+        cfg.enabled = !cfg.enabled;
+        cfg.save();
+        client.gui.hud.setOverlayMessage(Component.literal(cfg.enabled ? "Minos on" : "Minos off"), false);
     }
 
     private static void registerCommands() {

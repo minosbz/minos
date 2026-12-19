@@ -20,6 +20,8 @@ final class OrdersSidePanel {
     private static final int ROW = 24;
     private static final int CARD = 0xD6232B38;
     private static final int FOOTER = 14;
+    private static final int BUY = 0xFFFFB866;
+    private static final int SELL = 0xFF6FE89A;
     private static final int RADIUS = 6;
     private static final int DIVIDER = 0x6C6C788C;
     private static final int TEXT = 0xFFF1F4F9;
@@ -62,6 +64,27 @@ final class OrdersSidePanel {
         return entries;
     }
 
+    private static List<BazaarHudClient.OrderListEntry> hudSource;
+    private static List<BazaarHudClient.OrderListEntry> hudEntries = List.of();
+
+    private static List<BazaarHudClient.OrderListEntry> hudEntries() {
+        List<BazaarHudClient.OrderListEntry> source = entries();
+        if (source != hudSource) {
+            hudSource = source;
+            hudEntries = source.stream().sorted(java.util.Comparator.comparingInt(e -> hudRank(e.label()))).toList();
+        }
+        return hudEntries;
+    }
+
+    private static int hudRank(String label) {
+        return switch (label) {
+            case "Hold" -> 1;
+            case "Claim" -> 2;
+            case BazaarHudClient.UNKNOWN_LABEL -> 3;
+            default -> 0;
+        };
+    }
+
     static void render(AbstractContainerScreen<?> screen, GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (!active(screen)) return;
         Box b = box(screen);
@@ -81,7 +104,7 @@ final class OrdersSidePanel {
 
     private static void draw(GuiGraphicsExtractor g, Box b, int mouseX, int mouseY, boolean interactive) {
         Font font = Minecraft.getInstance().font;
-        List<BazaarHudClient.OrderListEntry> list = entries();
+        List<BazaarHudClient.OrderListEntry> list = interactive ? entries() : hudEntries();
 
         int r = RADIUS;
         for (int i = 0; i < r; i++) {
@@ -106,7 +129,10 @@ final class OrdersSidePanel {
         scroll = Math.min(scroll, maxScroll);
         int footerY = top + Math.min(visible, list.size()) * ROW;
         g.fill(b.x + 6, footerY, b.x + WIDTH - 6, footerY + 1, DIVIDER);
-        text(g, font, list.isEmpty() ? "Nothing needs attention" : "Nothing else needs attention", b.x + 7, footerY + 4, MUTED, 0.7F);
+        int hidden = interactive ? 0 : list.size() - Math.min(visible, list.size());
+        String footer = hidden > 0 ? "+" + hidden + " more need" + (hidden == 1 ? "s" : "") + " attention"
+            : list.isEmpty() ? "Nothing needs attention" : "Nothing else needs attention";
+        text(g, font, footer, b.x + 7, footerY + 4, MUTED, 0.7F);
         for (int i = 0; i < Math.min(visible, list.size() - scroll); i++) {
             BazaarHudClient.OrderListEntry e = list.get(i + scroll);
             int y = top + i * ROW;
@@ -131,7 +157,11 @@ final class OrdersSidePanel {
             int textX = b.x + 26;
             int nameMax = tagX - 3 - textX;
             text(g, font, fit(font, shortName(e.item()), nameMax, 0.85F), textX, y + 4, TEXT, 0.85F);
-            text(g, font, fit(font, detail(e, label), nameMax, 0.7F), textX, y + 14, MUTED, 0.7F);
+            String side = e.side() == Side.BUY ? "Buy" : "Sell";
+            String detail = detail(e, label);
+            text(g, font, side, textX, y + 14, e.side() == Side.BUY ? BUY : SELL, 0.7F);
+            int sideW = Math.round(font.width(side) * 0.7F);
+            if (!detail.isEmpty()) text(g, font, fit(font, " · " + detail, nameMax - sideW, 0.7F), textX + sideW, y + 14, MUTED, 0.7F);
         }
         if (maxScroll > 0 && interactive) {
             int track = visible * ROW - 2;
