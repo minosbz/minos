@@ -27,22 +27,27 @@ public final class Earnings {
     List<double[]> activeHours = new ArrayList<>();
     private transient List<double[]> onlineTime = new ArrayList<>();
 
-    public record Stats(double profit, double revenue, double cost, int flips, double traded, double onlineHours) {
-        public double profitPerHour() { return onlineHours > 0 ? profit / onlineHours : Double.NaN; }
+    public static final long FLIPPING_WINDOW_MS = 5 * 60_000L;
+    private transient long flippingFrom, flippingUntil;
+
+    public record Stats(double profit, double revenue, double cost, int flips, double traded, double onlineHours, double flippingHours) {
+        public double profitPerHour() { return flippingHours > 0 ? profit / flippingHours : Double.NaN; }
         public double margin() { return cost > 0 ? profit / cost : Double.NaN; }
     }
 
     public Stats stats(long fromMs) {
-        double profit = 0, revenue = 0, cost = 0, traded = 0, hours = 0;
+        double profit = 0, revenue = 0, cost = 0, traded = 0, online = 0, flipping = 0;
         int flips = 0;
         for (double[] s : history(saleHistory)) if (s[0] >= fromMs) { profit += s[1]; revenue += s[2]; cost += s[3]; flips++; }
         for (double[] t : history(tradeHistory)) if (t[0] >= fromMs) traded += t[1];
         for (double[] h : history(onlineTime)) {
             double end = h[0] + SLOT_MS;
             if (end <= fromMs) continue;
-            hours += h[0] >= fromMs ? h[1] : h[1] * (end - fromMs) / SLOT_MS;
+            double share = h[0] >= fromMs ? 1 : (end - fromMs) / SLOT_MS;
+            online += h[1] * share;
+            flipping += h[2] * share;
         }
-        return new Stats(profit, revenue, cost, flips, traded, hours);
+        return new Stats(profit, revenue, cost, flips, traded, online, flipping);
     }
 
     private transient int claimsRecorded;
@@ -91,7 +96,7 @@ public final class Earnings {
             h[3] += s[2];
             h[4] += s[3];
         }
-        for (double[] a : history(onlineTime)) byHour.computeIfAbsent(hourOf(a[0]), k -> new double[6])[5] += a[1];
+        for (double[] a : history(onlineTime)) byHour.computeIfAbsent(hourOf(a[0]), k -> new double[6])[5] += a[2];
         for (double[] a : history(activeHours)) byHour.computeIfAbsent(hourOf(a[0]), k -> new double[6]);
         List<double[]> out = new ArrayList<>(byHour.size());
         byHour.forEach((hour, h) -> {
@@ -223,13 +228,23 @@ public final class Earnings {
         return new double[] {can, cost};
     }
 
+    public void onBazaarAction(long nowMs) {
+        if (nowMs > flippingUntil) flippingFrom = nowMs;
+        flippingUntil = nowMs + FLIPPING_WINDOW_MS;
+    }
+
     public void addOnlineTime(long dtMs, long nowMs) {
         if (dtMs <= 0) return;
         long slot = hourOf(nowMs);
         double hours = dtMs / 3_600_000.0;
         double[] last = onlineTime.isEmpty() ? null : onlineTime.get(onlineTime.size() - 1);
-        if (last != null && (long) last[0] == slot) last[1] = Math.min(last[1] + hours, SLOT_MS / 3_600_000.0);
-        else record(onlineTime, new double[] {slot, hours});
+        double flipping = Math.max(0, Math.min(nowMs, flippingUntil) - Math.max(nowMs - dtMs, flippingFrom)) / 3_600_000.0;
+        if (last != null && (long) last[0] == slot) {
+            last[1] = Math.min(last[1] + hours, SLOT_MS / 3_600_000.0);
+            last[2] = Math.min(last[2] + flipping, last[1]);
+        } else {
+            record(onlineTime, new double[] {slot, hours, flipping});
+        }
     }
 
     public List<double[]> onlineTime() {
@@ -238,12 +253,35 @@ public final class Earnings {
 
     public void restoreOnlineTime(List<double[]> saved) {
         onlineTime = new ArrayList<>();
-        for (double[] s : history(saved)) if (s != null && s.length >= 2) onlineTime.add(s);
+        java.util.Map<Long, Double> claimed = flippingFromClaims();
+        for (double[] s : history(saved)) {
+            if (s == null || s.length < 2) continue;
+            onlineTime.add(s.length >= 3 ? s : withFlipping(s[0], s[1], claimed));
+        }
         long known = onlineTime.isEmpty() ? Long.MIN_VALUE : (long) onlineTime.get(onlineTime.size() - 1)[0];
         for (double[] a : history(activeHours)) {
             if (a[0] <= known) continue;
-            for (int i = 0; i < 4; i++) onlineTime.add(new double[] {a[0] + i * SLOT_MS, Math.min(a[1], 1.0) / 4});
+            for (int i = 0; i < 4; i++) onlineTime.add(withFlipping(a[0] + i * SLOT_MS, Math.min(a[1], 1.0) / 4, claimed));
         }
+    }
+
+    private static double[] withFlipping(double slot, double online, java.util.Map<Long, Double> claimed) {
+        return new double[] {slot, online, Math.min(online, claimed.getOrDefault((long) slot, 0.0))};
+    }
+
+    private java.util.Map<Long, Double> flippingFromClaims() {
+        java.util.Map<Long, Double> bySlot = new HashMap<>();
+        long counted = Long.MIN_VALUE;
+        for (double[] t : history(tradeHistory)) {
+            long from = Math.max((long) t[0], counted), until = (long) t[0] + FLIPPING_WINDOW_MS;
+            while (from < until) {
+                long slot = hourOf(from), end = Math.min(until, slot + SLOT_MS);
+                bySlot.merge(slot, (end - from) / 3_600_000.0, Double::sum);
+                from = end;
+            }
+            counted = Math.max(counted, until);
+        }
+        return bySlot;
     }
 
     public void addOrderTime(int activeOrders, long dtMs, long nowMs) {

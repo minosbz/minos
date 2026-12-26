@@ -89,7 +89,7 @@ final class ProfilePage {
 
         g.fill(a.left, kpiY, a.right, kpiY + 1, divider);
         String[][] kpis = {
-            {"Profit / hour", stats.onlineHours() < MIN_RATE_HOURS ? "–" : coins(stats.profitPerHour())},
+            {"Profit / hour", stats.flippingHours() < MIN_RATE_HOURS ? "–" : coins(stats.profitPerHour())},
             {"Coins traded", coins(stats.traded())},
             {"Avg margin", Double.isNaN(stats.margin()) ? "–" : String.format(Locale.ROOT, "%.2fx", 1 + stats.margin())},
             {"Total flips", String.format(Locale.US, "%,d", stats.flips())},

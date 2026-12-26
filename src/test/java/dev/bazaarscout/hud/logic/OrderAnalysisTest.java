@@ -14,7 +14,10 @@ public final class OrderAnalysisTest {
         BazaarChatTest.run();
         EarningsTest.run();
         OrderEndsTest.run();
+        OrderClaimsTest.run();
         LinkCodeTest.run();
+        SeenSnapshotTest.run();
+        PriceCheckTest.run();
         LinkClickTest.run();
         SiteAddressTest.run();
         LeaderboardNoteTest.run();

@@ -127,6 +127,8 @@ final class OrdersShareClient {
         o.addProperty("price", t.order.price());
         o.addProperty("amount", t.order.amount());
         o.addProperty("remaining", Math.max(0, Math.min(t.remaining, t.order.amount())));
+        long filledUnits = t.order.amount() - Math.max(0, Math.min(t.remaining, t.order.amount()));
+        if (t.claimed >= 0) o.addProperty("claimed", Math.min(t.claimed, filledUnits));
         o.addProperty("status", status.name());
         o.addProperty("advice", t.advice().name());
         o.addProperty("ahead", t.result == null ? 0 : Math.max(0, t.result.ahead()));

@@ -122,6 +122,7 @@ final class MarketClient {
     }
 
     private static final String HYPIXEL_BAZAAR = "https://api.hypixel.net/v2/skyblock/bazaar";
+    private static volatile dev.bazaarscout.hud.logic.SeenSnapshot hypixelSeen = dev.bazaarscout.hud.logic.SeenSnapshot.NONE;
     static final double FALLBACK_UNDERCUT_BUY = 0.64, FALLBACK_UNDERCUT_SELL = 1.2;
     private static final long UNDERCUT_MAX_AGE_MS = 3_600_000L, UNDERCUT_RETRY_MS = 5 * 60_000L;
     private static final Map<String, double[]> undercut = new java.util.concurrent.ConcurrentHashMap<>();
@@ -131,6 +132,35 @@ final class MarketClient {
         refreshVolatility(ids);
         refreshUndercut(ids);
         java.util.Set<String> wanted = java.util.Set.copyOf(ids);
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(HYPIXEL_BAZAAR))
+            .timeout(Duration.ofSeconds(20))
+            .header("Accept", "application/json")
+            .header("Accept-Encoding", "gzip")
+            .GET();
+        String since = hypixelSeen.modifiedSince(knownLastUpdated);
+        if (since != null) request.header("If-Modified-Since", since);
+        return HTTP.sendAsync(request.build(), BodyHandlers.ofInputStream()).thenApply(response -> {
+            try (java.io.InputStream raw = response.body()) {
+                if (since != null && response.statusCode() == 304) return new Poll(Map.of(), knownLastUpdated, true, true);
+                if (response.statusCode() != 200) throw new IllegalStateException("Hypixel bazaar -> " + response.statusCode());
+                boolean gzip = response.headers().firstValue("Content-Encoding").map(e -> e.equalsIgnoreCase("gzip")).orElse(false);
+                java.io.InputStream in = new java.io.BufferedInputStream(gzip ? new java.util.zip.GZIPInputStream(raw, 64 * 1024) : raw, 64 * 1024);
+                dev.bazaarscout.hud.logic.HypixelBazaar.Snapshot snap = dev.bazaarscout.hud.logic.HypixelBazaar.parse(
+                    new java.io.InputStreamReader(in, StandardCharsets.UTF_8), wanted, knownLastUpdated);
+                hypixelSeen = new dev.bazaarscout.hud.logic.SeenSnapshot(snap.lastUpdated(), response.headers().firstValue("Last-Modified").orElse(null));
+                if (snap.unchanged()) return new Poll(Map.of(), knownLastUpdated, true, true);
+                Map<String, Market> markets = new HashMap<>();
+                snap.products().forEach((id, p) -> markets.put(id, toMarket(id, p)));
+                List<String> missing = ids.stream().filter(id -> !markets.containsKey(id)).toList();
+                dev.bazaarscout.hud.logic.ProductIds.reportFromSite(missing, markets.keySet());
+                return new Poll(markets, snap.lastUpdated(), true, false);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+    }
+
+    static CompletableFuture<Map<String, dev.bazaarscout.hud.logic.PriceCheck.Quote>> fetchQuotes() {
         HttpRequest request = HttpRequest.newBuilder(URI.create(HYPIXEL_BAZAAR))
             .timeout(Duration.ofSeconds(20))
             .header("Accept", "application/json")
@@ -141,14 +171,7 @@ final class MarketClient {
                 if (response.statusCode() != 200) throw new IllegalStateException("Hypixel bazaar -> " + response.statusCode());
                 boolean gzip = response.headers().firstValue("Content-Encoding").map(e -> e.equalsIgnoreCase("gzip")).orElse(false);
                 java.io.InputStream in = new java.io.BufferedInputStream(gzip ? new java.util.zip.GZIPInputStream(raw, 64 * 1024) : raw, 64 * 1024);
-                dev.bazaarscout.hud.logic.HypixelBazaar.Snapshot snap = dev.bazaarscout.hud.logic.HypixelBazaar.parse(
-                    new java.io.InputStreamReader(in, StandardCharsets.UTF_8), wanted, knownLastUpdated);
-                if (snap.unchanged()) return new Poll(Map.of(), knownLastUpdated, true, true);
-                Map<String, Market> markets = new HashMap<>();
-                snap.products().forEach((id, p) -> markets.put(id, toMarket(id, p)));
-                List<String> missing = ids.stream().filter(id -> !markets.containsKey(id)).toList();
-                dev.bazaarscout.hud.logic.ProductIds.reportFromSite(missing, markets.keySet());
-                return new Poll(markets, snap.lastUpdated(), true, false);
+                return dev.bazaarscout.hud.logic.HypixelBazaar.quotes(new java.io.InputStreamReader(in, StandardCharsets.UTF_8));
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }

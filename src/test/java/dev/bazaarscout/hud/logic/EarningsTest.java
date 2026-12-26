@@ -22,6 +22,7 @@ final class EarningsTest {
         neverRelistASellBelowCost();
         profileStatsFollowThePeriod();
         onlineTime();
+        flippingTime();
         craftFlips();
     }
 
@@ -29,6 +30,11 @@ final class EarningsTest {
         Earnings e = new Earnings();
         e.onBuyClaim("Wheat", 100, 1_000, 1 * H);
         for (int i = 0; i < 8; i++) e.addOnlineTime(H / 4, H + i * H / 4);
+        for (int i = 0; i < 12 * 60; i++) {
+            long t = 4 * H + i * 5_000L;
+            if (i % 60 == 0) e.onBazaarAction(t);
+            e.addOnlineTime(5_000, t + 5_000);
+        }
         e.addOrderTime(1, 20 * H, 3 * H);
         e.onSellClaim("Wheat", 50, 750, 3 * H);
         e.onBuyClaim("Coal", 10, 100, 10 * H);
@@ -38,7 +44,7 @@ final class EarningsTest {
         check("profile: flips counts sales", all.flips() == 2, all.flips());
         check("profile: traded counts buys and sells", Math.abs(all.traded() - 2_450) < 1e-9, all.traded());
         check("profile: margin = profit / cost", Math.abs(all.margin() - 0.35) < 1e-9, all.margin());
-        check("profile: profit per online hour", Math.abs(all.profitPerHour() - 175) < 1e-9, all.profitPerHour());
+        check("profile: profit per hour of flipping, not online", Math.abs(all.profitPerHour() - 350) < 1e-6 && all.onlineHours() > 2.9, all);
         Earnings.Stats late = e.stats(5 * H);
         check("profile: period drops older sales", late.flips() == 1 && Math.abs(late.profit() - 100) < 1e-9, late.profit());
         check("profile: graph points since start", e.salesSince(5 * H).size() == 1, e.salesSince(5 * H).size());
@@ -70,6 +76,33 @@ final class EarningsTest {
         live.onBuyClaim("Oak", 1, 10, H + 60_000);
         live.onSellClaim("Oak", 1, 20, H + 60_000);
         check("sync: a sale sends it now", ProfileSync.changed(live.hourly(), sent, 10, H + 60_000).size() == 1, "");
+    }
+
+    static void flippingTime() {
+        long m = 60_000L, six = 6 * H;
+        Earnings e = new Earnings();
+        for (int s = 0; s < 45 * 60; s++) {
+            long t = six + s * 1_000L;
+            if (s == 0 || s == 180 || s == 360 || s == 2400) e.onBazaarAction(t);
+            e.addOnlineTime(1_000, t + 1_000);
+        }
+        check("flipping: 16 of 45 minutes", Math.abs(e.stats(0).flippingHours() * 60 - 16) < 1e-6 && Math.abs(e.stats(0).onlineHours() * 60 - 45) < 1e-6, e.stats(0));
+
+        Earnings left = new Earnings();
+        left.onBazaarAction(six);
+        left.addOnlineTime(m, six + m);
+        left.addOnlineTime(m, six + 30 * m);
+        check("flipping: logging off ends it", Math.abs(left.stats(0).flippingHours() * 60 - 1) < 1e-6, left.stats(0));
+
+        Earnings old = new Earnings();
+        old.onBuyClaim("Wheat", 1, 10, six + 12 * m);
+        old.onBuyClaim("Wheat", 1, 10, six + 13 * m);
+        old.restoreOnlineTime(List.of(new double[] {six, 0.25}, new double[] {six + 15 * m, 1 / 60.0}));
+        check("flipping: older slots use claims, never above online time", Math.abs(old.stats(0).flippingHours() * 60 - 4) < 1e-6, old.stats(0));
+        check("flipping: that is what the site gets", Math.abs(old.hourly().get(0)[5] * 60 - 3) < 1e-6, old.hourly().get(0)[5]);
+        Earnings again = new Earnings();
+        again.restoreOnlineTime(old.onlineTime());
+        check("flipping: saved and read back", Math.abs(again.stats(0).flippingHours() * 60 - 4) < 1e-6, again.stats(0));
     }
 
     static void profitUsesAverageCost() {

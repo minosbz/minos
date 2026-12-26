@@ -39,6 +39,7 @@ final class ProfileHoursClient {
             hours.add(o);
         }
         body.add("hours", hours);
+        body.addProperty("flipping", true);
         return changed;
     }
 

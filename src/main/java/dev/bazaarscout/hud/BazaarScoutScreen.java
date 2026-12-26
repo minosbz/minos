@@ -276,7 +276,7 @@ final class BazaarScoutScreen extends Screen {
       this.linkCode = kept.substring(0, Math.min(kept.length(), 12));
    }
 
-   private enum SettingKind { SECTION, ENABLED, TOGGLE_KEY, TOASTS, DIPS, OVERLAY, SOUND, SHOW_CLAIMS, SHARE, SHARE_ORDERS, MIN_SAVED }
+   private enum SettingKind { SECTION, ENABLED, TOGGLE_KEY, TOASTS, DIPS, OVERLAY, SOUND, PRICE_GUARD, SHOW_CLAIMS, SHARE, SHARE_ORDERS, MIN_SAVED }
 
    private record SettingRow(SettingKind kind, String label, int y) {}
 
@@ -326,6 +326,8 @@ final class BazaarScoutScreen extends Screen {
       rows.add(new SettingRow(SettingKind.OVERLAY, "Orders panel in game", y));
       y += 20;
       rows.add(new SettingRow(SettingKind.SOUND, "Sound", y));
+      y += 20;
+      rows.add(new SettingRow(SettingKind.PRICE_GUARD, "Stop mistyped prices", y));
       y += 24;
       rows.add(new SettingRow(SettingKind.SECTION, "Sharing", y));
       y += 12;
@@ -373,6 +375,7 @@ final class BazaarScoutScreen extends Screen {
             case DIPS -> this.drawToggle(graphics, right, row.y(), cfg.dipAlerts, colors);
             case OVERLAY -> this.drawToggle(graphics, right, row.y(), cfg.overlay, colors);
             case SOUND -> this.drawToggle(graphics, right, row.y(), cfg.sound, colors);
+            case PRICE_GUARD -> this.drawToggle(graphics, right, row.y(), cfg.priceGuard, colors);
             case SHOW_CLAIMS -> this.drawToggle(graphics, right, row.y(), cfg.showClaims, colors);
             case SHARE -> this.drawToggle(graphics, right, row.y(), cfg.sharing().leaderboard, colors);
             case SHARE_ORDERS -> this.drawToggle(graphics, right, row.y(), cfg.sharing().orders, colors);
@@ -416,6 +419,7 @@ final class BazaarScoutScreen extends Screen {
             case DIPS -> { if (onToggle) cfg.dipAlerts = !cfg.dipAlerts; else continue; }
             case OVERLAY -> { if (onToggle) cfg.overlay = !cfg.overlay; else continue; }
             case SOUND -> { if (onToggle) cfg.sound = !cfg.sound; else continue; }
+            case PRICE_GUARD -> { if (onToggle) cfg.priceGuard = !cfg.priceGuard; else continue; }
             case SHOW_CLAIMS -> { if (onToggle) cfg.showClaims = !cfg.showClaims; else continue; }
             case SHARE -> {
                if (!onToggle) continue;

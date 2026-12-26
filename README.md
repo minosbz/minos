@@ -34,7 +34,9 @@ Every request to our site also carries the mod's version. Both sharing switches 
 
 It reads the Bazaar menus, Bazaar chat messages, the scoreboard (purse) and the player list (your rank).
 
-It does not click in menus, place or cancel orders, or send chat messages. The one command it runs is `/bz <item>`, when you click a flip ([here](src/main/java/dev/bazaarscout/hud/BazaarScoutScreen.java#L645)).
+With "Stop mistyped prices" on, it holds back your own confirm click on a buy order above instant buy or a sell offer below instant sell. Ctrl-click passes it through.
+
+It does not click in menus, place or cancel orders, or send chat messages. The one command it runs is `/bz <item>`, when you click a flip ([here](src/main/java/dev/bazaarscout/hud/BazaarScoutScreen.java#L649)).
 
 ## Check your download
 

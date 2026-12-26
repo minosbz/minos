@@ -23,6 +23,7 @@ final class HudConfig {
     boolean overlay = true;
     boolean sound = false;
     boolean dipAlerts = true;
+    boolean priceGuard = true;
     boolean showClaims = true;
     java.util.concurrent.ConcurrentHashMap<String, Sharing> sharing = new java.util.concurrent.ConcurrentHashMap<>();
     String authToken = "";

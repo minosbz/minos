@@ -123,6 +123,7 @@ public final class BazaarHudClient implements ClientModInitializer {
         final Tracker tracker;
         Result result;
         long lastToastMs;
+        long claimed = dev.bazaarscout.hud.logic.OrderClaims.UNKNOWN;
 
         TrackedOrder(BazaarOrder order, long remaining) {
             this(order, remaining, new Tracker(System.currentTimeMillis()));
@@ -222,6 +223,7 @@ public final class BazaarHudClient implements ClientModInitializer {
             if (onSkyBlockNow && !wasOnSkyBlock) LeaderboardClient.skyblockJoined();
             if (!onSkyBlockNow) return;
             DipsClient.tick(client);
+            PriceGuard.tick(client);
             ensureNames();
             ensureLoaded();
             ticks++;
@@ -276,15 +278,17 @@ public final class BazaarHudClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
         {
             ScreenEvents.afterBackground(screen).register((current, graphics, mouseX, mouseY, tickDelta) -> {
-                if (current instanceof AbstractContainerScreen<?> container) renderSlotOverlays(container, graphics);
+                if (current instanceof AbstractContainerScreen<?> container) { renderSlotOverlays(container, graphics); PriceGuard.renderButton(container, graphics); }
             });
             ScreenEvents.afterExtract(screen).register((current, graphics, mouseX, mouseY, tickDelta) -> {
                 if (!(current instanceof AbstractContainerScreen<?> container)) return;
                 renderSpotlight(container, graphics);
                 OrdersSidePanel.render(container, graphics, mouseX, mouseY);
+                PriceGuard.renderMessage(container, graphics);
             });
             net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((current, click) ->
-                !(current instanceof AbstractContainerScreen<?> container && OrdersSidePanel.click(container, click.x(), click.y())));
+                !(current instanceof AbstractContainerScreen<?> container && (OrdersSidePanel.click(container, click.x(), click.y())
+                    || PriceGuard.click(container, click.x(), click.y(), click.hasControlDown()))));
             net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseScroll(screen).register((current, mouseX, mouseY, h, v) ->
                 !(current instanceof AbstractContainerScreen<?> container && OrdersSidePanel.scroll(container, mouseX, mouseY, v)));
         });
@@ -379,7 +383,7 @@ public final class BazaarHudClient implements ClientModInitializer {
         if (!(client.gui.screen() instanceof AbstractContainerScreen<?> screen)) return;
         List<Slot> slots = screen.getMenu().slots;
         List<Slot> top = slots.subList(0, Math.max(0, slots.size() - 36));
-        rememberIcons(top);
+        if (inBazaar(screen)) rememberIcons(top);
         if (!isOrdersScreen(screen)) return;
 
         List<BazaarOrder> found = new ArrayList<>();
@@ -417,6 +421,7 @@ public final class BazaarHudClient implements ClientModInitializer {
             if (existing == null) {
                 TrackedOrder fresh = new TrackedOrder(order, fromLore >= 0 ? fromLore : order.amount);
                 if (fromLore > 0) fresh.tracker.menuOpenMs = now;
+                fresh.claimed = claimedFromMenu(order);
                 next.put(order.key, fresh);
                 differs = true;
             } else {
@@ -425,6 +430,9 @@ public final class BazaarHudClient implements ClientModInitializer {
                 existing.order = order;
                 if (fromLore >= 0) existing.remaining = fromLore;
                 if (fromLore > 0) existing.tracker.menuOpenMs = now;
+                long claimed = claimedFromMenu(order);
+                if (claimed != existing.claimed) differs = true;
+                existing.claimed = claimed;
                 next.put(order.key, existing);
             }
         }
@@ -487,7 +495,8 @@ public final class BazaarHudClient implements ClientModInitializer {
             else if (name.regionMatches(true, 0, "Sell ", 0, 5)) name = name.substring(5);
             String key = MarketClient.normalize(name);
             if (key.isEmpty()) continue;
-            if (!captured.containsKey(name) || !captureLoaded) captureIcon(name, stack);
+            boolean product = name.endsWith(" Shard") || productIdsByName.containsKey(key);
+            if (product && captureReady() && !captured.containsKey(name)) captureIcon(name, stack);
             if (iconsByName.containsKey(key)) continue;
             ItemStack icon = stack.copy();
             icon.setCount(1);
@@ -498,6 +507,7 @@ public final class BazaarHudClient implements ClientModInitializer {
     }
 
     private static final Map<String, String> captured = new java.util.TreeMap<>();
+    private static boolean captureLoading;
     private static boolean captureLoaded;
     private static boolean captureDirty;
 
@@ -505,18 +515,30 @@ public final class BazaarHudClient implements ClientModInitializer {
         return FabricLoader.getInstance().getConfigDir().resolve("bazaarhud-captured-icons.json");
     }
 
-    private static void captureIcon(String name, ItemStack icon) {
-        if (!captureLoaded) {
-            captureLoaded = true;
+    private static boolean captureReady() {
+        if (captureLoaded || captureLoading) return captureLoaded;
+        captureLoading = true;
+        Path file = captureFile();
+        writeAsync(() -> {
+            Map<String, String> saved = new HashMap<>();
             try {
-                Path file = captureFile();
                 if (Files.exists(file)) {
                     JsonParser.parseString(Files.readString(file)).getAsJsonObject().entrySet()
-                        .forEach(e -> captured.put(e.getKey(), e.getValue().getAsString()));
+                        .forEach(e -> saved.put(e.getKey(), e.getValue().getAsString()));
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                System.out.println("[bazaarhud] could not read captured icons: " + e.getMessage());
+                return;
             }
-        }
+            Minecraft.getInstance().execute(() -> {
+                captured.putAll(saved);
+                captureLoaded = true;
+            });
+        });
+        return false;
+    }
+
+    private static void captureIcon(String name, ItemStack icon) {
         String hash = null;
         var profile = icon.get(DataComponents.PROFILE);
         if (profile != null) {
@@ -524,9 +546,8 @@ public final class BazaarHudClient implements ClientModInitializer {
                 .map(BazaarHudClient::skinHash).orElse(null);
         }
         var model = icon.get(DataComponents.ITEM_MODEL);
-        boolean product = name.endsWith(" Shard") || productIdsByName.containsKey(MarketClient.normalize(name));
         String value = dev.bazaarscout.hud.logic.IconSpec.of(hash, model == null ? null : model.toString(),
-            net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(icon.getItem()).toString(), product);
+            net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(icon.getItem()).toString(), true);
         if (value != null && !value.equals(captured.put(name, value))) captureDirty = true;
     }
 
@@ -551,11 +572,13 @@ public final class BazaarHudClient implements ClientModInitializer {
 
     private static void saveCapturedIcons() {
         captureDirty = false;
-        JsonObject root = new JsonObject();
-        captured.forEach(root::addProperty);
-        String json = PRETTY.toJson(root);
+        Map<String, String> copy = new LinkedHashMap<>(captured);
         Path file = captureFile();
-        writeAsync(() -> writeFile(file, json));
+        writeAsync(() -> {
+            JsonObject root = new JsonObject();
+            copy.forEach(root::addProperty);
+            writeFile(file, PRETTY.toJson(root));
+        });
     }
 
     private static Path iconsFile() {
@@ -639,6 +662,7 @@ public final class BazaarHudClient implements ClientModInitializer {
         BazaarChat.Event e = parsed.get();
         lastChatInfo = "Minos chat: " + e;
         changed();
+        if (e.type() != BazaarChat.Type.FILLED) earnings.onBazaarAction(System.currentTimeMillis());
         switch (e.type()) {
             case SETUP -> {
                 double price = e.unitPrice();
@@ -650,7 +674,9 @@ public final class BazaarHudClient implements ClientModInitializer {
                 int n = 1;
                 while (orders.containsKey(base + "#" + n)) n++;
                 order = order.withKey(base + "#" + n);
-                orders.put(order.key, new TrackedOrder(order, e.units()));
+                TrackedOrder placed = new TrackedOrder(order, e.units());
+                placed.claimed = 0;
+                orders.put(order.key, placed);
             }
             case FILLED -> {
                 String id = listedId(e.item());
@@ -706,6 +732,12 @@ public final class BazaarHudClient implements ClientModInitializer {
                         dev.bazaarscout.hud.logic.Recipes.bundled(), BazaarHudClient::productIdOf);
                     if (!Double.isNaN(profit)) lastChatInfo += String.format(Locale.ROOT, " -> profit %s", OrderAnalysis.compact(profit));
                 }
+                String claimedKey = dev.bazaarscout.hud.logic.OrderClaims.pick(orders.values().stream()
+                    .filter(x -> x.order.side == e.side() && MarketClient.normalize(x.order.item).equals(MarketClient.normalize(e.item())))
+                    .map(x -> new dev.bazaarscout.hud.logic.OrderClaims.Candidate(x.order.key, x.order.price, x.order.amount - x.remaining, x.claimed))
+                    .toList(), e.side() == Side.SELL, e.units(), e.coins());
+                TrackedOrder claimedOrder = claimedKey == null ? null : orders.get(claimedKey);
+                if (claimedOrder != null) claimedOrder.claimed += e.units();
                 TrackedOrder t = match(e, x -> x.remaining == 0);
                 if (t != null) {
                     OrdersShareClient.vanished(t, now);
@@ -721,6 +753,12 @@ public final class BazaarHudClient implements ClientModInitializer {
             if (t.order.side == e.side() && MarketClient.normalize(t.order.item).equals(name) && extra.test(t)) return t;
         }
         return null;
+    }
+
+    private static long claimedFromMenu(BazaarOrder order) {
+        List<String> lines = new ArrayList<>();
+        for (Component line : order.icon.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines()) lines.add(line.getString().trim());
+        return dev.bazaarscout.hud.logic.OrderClaims.fromLore(lines, order.side == Side.SELL, order.price, order.filled, order.amount);
     }
 
     private static Optional<BazaarOrder> parseOrder(ItemStack stack) {
@@ -1155,7 +1193,7 @@ public final class BazaarHudClient implements ClientModInitializer {
     }
 
     private record SavedOrder(String key, String item, String productId, Side side, double price, long amount,
-                              boolean expired, long remaining, Tracker.State tracker) {}
+                              boolean expired, long remaining, Tracker.State tracker, Long claimed) {}
 
     private record SavedEarnings(long savedAt, Earnings earnings) {}
 
@@ -1197,6 +1235,8 @@ public final class BazaarHudClient implements ClientModInitializer {
             lastScanInfo = "Minos could not read saved earnings: " + e.getMessage();
         }
     }
+
+    static boolean onSkyBlockNow() { return onSkyBlockNow; }
 
     static Earnings earnings() {
         return earnings;
@@ -1256,7 +1296,9 @@ public final class BazaarHudClient implements ClientModInitializer {
             if (saved == null) return;
             for (SavedOrder o : saved) {
                 BazaarOrder order = new BazaarOrder(o.item(), shardProductId(o.productId()), o.side(), o.price(), o.amount(), -1, o.expired(), iconFor(o.item(), o.productId()), o.key());
-                orders.put(o.key(), new TrackedOrder(order, o.remaining(), Tracker.of(o.tracker())));
+                TrackedOrder restored = new TrackedOrder(order, o.remaining(), Tracker.of(o.tracker()));
+                if (o.claimed() != null) restored.claimed = o.claimed();
+                orders.put(o.key(), restored);
             }
             if (savedAt > 0) {
                 int open = (int) orders.values().stream().filter(t -> t.remaining > 0 && !t.order.expired).count();
@@ -1286,7 +1328,7 @@ public final class BazaarHudClient implements ClientModInitializer {
         List<SavedOrder> saved = new ArrayList<>();
         for (TrackedOrder t : orders.values()) {
             saved.add(new SavedOrder(t.order.key, t.order.item, t.order.productId, t.order.side, t.order.price, t.order.amount,
-                t.order.expired, t.remaining, t.tracker.state()));
+                t.order.expired, t.remaining, t.tracker.state(), t.claimed));
         }
         String ordersJson = GSON.toJson(saved);
         String ordersOut = ordersJson.equals(lastOrdersJson) ? null : ordersJson;

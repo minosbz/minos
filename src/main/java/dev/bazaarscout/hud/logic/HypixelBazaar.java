@@ -51,6 +51,51 @@ public final class HypixelBazaar {
         return new Snapshot(lastUpdated, out, false);
     }
 
+    public static Map<String, PriceCheck.Quote> quotes(Reader in) throws IOException {
+        JsonReader r = new JsonReader(in);
+        Map<String, PriceCheck.Quote> out = new HashMap<>();
+        r.beginObject();
+        while (r.hasNext()) {
+            if (!r.nextName().equals("products")) { r.skipValue(); continue; }
+            r.beginObject();
+            while (r.hasNext()) {
+                String id = r.nextName();
+                double bid = 0, ask = 0;
+                r.beginObject();
+                while (r.hasNext()) {
+                    switch (r.nextName()) {
+                        case "sell_summary" -> bid = firstPrice(r);
+                        case "buy_summary" -> ask = firstPrice(r);
+                        default -> r.skipValue();
+                    }
+                }
+                r.endObject();
+                out.put(id, new PriceCheck.Quote(bid, ask));
+            }
+            r.endObject();
+        }
+        if (out.isEmpty()) throw new IOException("Hypixel bazaar: no products");
+        return out;
+    }
+
+    private static double firstPrice(JsonReader r) throws IOException {
+        double price = 0;
+        boolean first = true;
+        r.beginArray();
+        while (r.hasNext()) {
+            if (!first) { r.skipValue(); continue; }
+            first = false;
+            r.beginObject();
+            while (r.hasNext()) {
+                if (r.nextName().equals("pricePerUnit")) price = r.nextDouble();
+                else r.skipValue();
+            }
+            r.endObject();
+        }
+        r.endArray();
+        return price;
+    }
+
     private static boolean skipTrue(JsonReader r) throws IOException { r.skipValue(); return true; }
 
     private static Product product(JsonReader r) throws IOException {
